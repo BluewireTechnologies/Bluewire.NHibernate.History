@@ -22,6 +22,13 @@
     <LangVersion Condition="'$(LangVersion)' == ''">10.0</LangVersion>
     <GenerateDocumentationFile Condition="'$(GenerateDocumentationFile)' == '' and '$(GeneratePackageOnBuild)' == 'True'">True</GenerateDocumentationFile>
     <PackageReadmeFile Condition="'$(PackageReadmeFile)' == '' and '$(GeneratePackageOnBuild)' == 'True'">README.md</PackageReadmeFile>
+    
+    <!--
+        SourceLink inspects the repository working copy for version information. Even if SourceLink is
+        disabled, this information is still fetched and injected into the AssemblyInformationalVersion.
+        This breaks our own versioning system.
+      -->
+    <EnableSourceControlManagerQueries>False</EnableSourceControlManagerQueries>
 
   </PropertyGroup>
   
@@ -31,6 +38,8 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <PackagePath>\</PackagePath>
       <Pack>True</Pack>
+      <!-- Prevent dependencies' README files from conflicting. -->
+      <CopyToPublishDirectory>Never</CopyToPublishDirectory>
     </None>
   </ItemGroup>
 

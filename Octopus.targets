@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <!--
+      This file must be imported by all projects in the OctopusProjects item group
+      specified by Build.props.
+
+      It defines a means by which the TeamCity.Task.proj build file can query for
+      the necessary packaging parameters.
+    -->
+
+  <PropertyGroup>
+    <IsOctopusPackage>true</IsOctopusPackage>
+  </PropertyGroup>
+
+  <Target Name="GetOctopusPackageInfo" Returns="@(_OctopusPackageInfo)">
+    <Error Condition="'$(TargetFrameworks)' != '' and $([System.String]::Copy('$(TargetFrameworks)').Contains(';'))"
+           Text="$(MSBuildProjectName) targets multiple frameworks ('$(TargetFrameworks)'). Octopus deployment projects must target one framework." />
+
+    <PropertyGroup>
+      <_OctopusDeploymentFramework Condition="'$(TargetFrameworks)' != ''">$(TargetFrameworks)</_OctopusDeploymentFramework>
+      <_OctopusDeploymentFramework Condition="'$(_OctopusDeploymentFramework)' == ''">$(TargetFramework)</_OctopusDeploymentFramework>
+    </PropertyGroup>
+
+    <Error Condition="'$(_OctopusDeploymentFramework)' == ''"
+           Text="$(MSBuildProjectName) must define TargetFramework or a single TargetFrameworks value." />
+
+    <ItemGroup>
+      <_OctopusPackageInfo Include="$(MSBuildProjectFullPath)">
+        <PackageId>$(MSBuildProjectName)</PackageId>
+        <PackageVersion>$(Version)</PackageVersion>
+        <TargetFramework>$(_OctopusDeploymentFramework)</TargetFramework>
+      </_OctopusPackageInfo>
+    </ItemGroup>
+  </Target>
+</Project>

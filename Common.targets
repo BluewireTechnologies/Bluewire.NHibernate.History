@@ -13,10 +13,10 @@
     <ItemGroup>
       <NugetProjects UndefineProperties="Version" />
       <NugetProjects Condition="'%(NugetProjects.UseSemVer)' != 'true'" AdditionalProperties="VersionPrefix=$(Version)" />
-      
-      <OctoPackProjects UndefineProperties="Version" />
-      <OctoPackProjects Condition="'%(OctoPackProjects.UseSemVer)' != 'true'" AdditionalProperties="VersionPrefix=$(Version)" />
-      
+
+      <OctopusProjects UndefineProperties="Version" />
+      <OctopusProjects Condition="'%(OctopusProjects.UseSemVer)' != 'true'" AdditionalProperties="VersionPrefix=$(Version)" />
+
       <OutputBinaryProjects UndefineProperties="Version" />
       <OutputBinaryProjects Condition="'%(OutputBinaryProjects.UseSemVer)' != 'true'" AdditionalProperties="VersionPrefix=$(Version)" />
     </ItemGroup>

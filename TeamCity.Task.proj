@@ -32,7 +32,7 @@
         <NugetProjects></NugetProjects>
         <!-- NUnit test projects. -->
         <NUnitProjects></NUnitProjects>
-        <!-- Projects which reference OctoPack and use it to produce Octopus packages. -->
+        <!-- Projects which reference OctoPack and use it to produce Octopus packages. NOT SUPPORTED. -->
         <OctoPackProjects></OctoPackProjects>
         <!-- Specific binary files which should be copied directly to the output directory. -->
         <OutputBinaries></OutputBinaries>
@@ -58,18 +58,17 @@
             <OutputBinaries Include="@(_ProjectOutputBinaries)" />
             <OutputBinaries Include="%(_ProjectOutputConfigurationFiles.Identity)" Condition="Exists('%(Identity)')" />
         </ItemGroup>
-        <MSBuild Projects="@(OctoPackProjects)" Targets="Build" ToolsVersion="$(PreferredMSBuildToolsVersion)" BuildInParallel="true" Properties="@(_BuildProperties)" />
     </Target>
     
     <Target Name="Restore">
         <ItemGroup>
             <_AllProjects Include="@(NugetProjects)" />
             <_AllProjects Include="@(NUnitProjects)" />
-            <_AllProjects Include="@(OctoPackProjects)" />
+            <_AllProjects Include="@(OctopusProjects)" />
             <_AllProjects Include="@(OutputBinaryProjects)" />
             <_AllProjects Include="SolutionPackages\SolutionPackages.*proj" />
         </ItemGroup>
-        <MSBuild Projects="@(_AllProjects)" Targets="Restore" ToolsVersion="$(PreferredMSBuildToolsVersion)" BuildInParallel="true" Properties="@(_BuildProperties);RestorePackagesPath=$(MSBuildProjectDirectory)\packages" />
+        <MSBuild Projects="@(_AllProjects)" Targets="Restore" ToolsVersion="$(PreferredMSBuildToolsVersion)" Properties="@(_BuildProperties);RestorePackagesPath=$(MSBuildProjectDirectory)\packages" />
     </Target>
 
     <Target Name="BuildAndTest" DependsOnTargets="Build;RunNUnitTests">
@@ -78,7 +77,40 @@
     <Target Name="BuildAndPackage" DependsOnTargets="BuildAndTest">
         <MSBuild Projects="@(NugetProjects)" Targets="Build" ToolsVersion="$(PreferredMSBuildToolsVersion)" BuildInParallel="true" Properties="@(_BuildProperties)"/>
         <Copy SourceFiles="@(OutputBinaries)" DestinationFiles="@(OutputBinaries->'$(OutputDirectory)\%(FileName)%(Extension)')" />
-        <MSBuild Projects="@(OctoPackProjects)" Targets="Build" ToolsVersion="$(PreferredMSBuildToolsVersion)" BuildInParallel="true" Properties="@(_BuildProperties);RunOctoPack=true;OctoPackPublishPackageToFileShare=$(OutputDirectory)" />
+        <CallTarget Targets="_PackageOctopusProjects" />
+    </Target>
+
+    <Target Name="_PackageOctopusProjects" Condition="'@(OctopusProjects)' != ''" DependsOnTargets="ValidateParameters;PrepareOutputDirectory;PrepareBuildProperties">
+        <!-- Get package metadata from each project. -->
+        <MSBuild Projects="@(OctopusProjects)" Targets="GetOctopusPackageInfo" ToolsVersion="$(PreferredMSBuildToolsVersion)" BuildInParallel="false" Properties="@(_BuildProperties)">
+            <Output TaskParameter="TargetOutputs" ItemName="_PackageInfo" />
+        </MSBuild>
+        <Error Condition="'@(_PackageInfo)' == ''" Text="No package metadata was returned by the selected projects." />
+
+        <!-- Projects need to be published to the filesystem before packaging. Ensure that publish directories are unique. -->
+        <ItemGroup>
+            <_PackageInfo Update="@(_PackageInfo)">
+                 <PublishDir>$(MSBuildThisFileDirectory)artifacts/publish/%(PackageId)/</PublishDir>
+            </_PackageInfo>
+        </ItemGroup>
+        <MakeDir Directories="%(_PackageInfo.PublishDir)" />
+
+        <!-- Publish projects to intermediate directories. -->
+        <MSBuild Projects="%(_PackageInfo.Identity)"
+                 Targets="Publish"
+                 BuildInParallel="true"
+                 Properties="@(_BuildProperties);
+                             TargetFramework=%(_PackageInfo.TargetFramework);
+                             PublishDir=%(_PackageInfo.PublishDir)" />
+
+        <!-- Package the intermediate directories. -->
+        <Exec Command="&quot;$(OctopusCommand)&quot; package nuget create ^
+                        --id &quot;%(_PackageInfo.PackageId)&quot; ^
+                        --version &quot;%(_PackageInfo.PackageVersion)&quot; ^
+                        --base-path &quot;%(_PackageInfo.PublishDir)&quot; ^
+                        --out-folder &quot;$(OutputDirectory)&quot; ^
+                        --overwrite ^
+                        --no-prompt" />
     </Target>
 
     <Target Name="PrepareOutputDirectory" DependsOnTargets="ValidateParameters">
@@ -97,5 +129,7 @@
         <Message Text="Source Version:   $(Version)" />
         <Message Text="Semantic Tag:     $(SemanticTag)" />
         <Message Text="Output Directory: $(OutputDirectory)" />
+
+        <Error Condition="'@(OctoPackProjects)' != ''" Message="OctoPackProjects are no longer supported." />
     </Target>
 </Project>

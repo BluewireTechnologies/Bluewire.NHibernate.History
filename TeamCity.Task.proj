@@ -38,6 +38,8 @@
         <OutputBinaries></OutputBinaries>
         <!-- Projects which produce files which should be copied directly to the output directory. -->
         <OutputBinaryProjects></OutputBinaryProjects>
+        <!-- Projects for which the Publish target should be used to generate output. -->
+        <PublishProjects></PublishProjects>
     </ItemDefinitionGroup>
 
     <!-- Do not add project references to this file. Add them in Build.props instead. -->
@@ -66,6 +68,7 @@
             <_AllProjects Include="@(NUnitProjects)" />
             <_AllProjects Include="@(OctopusProjects)" />
             <_AllProjects Include="@(OutputBinaryProjects)" />
+            <_AllProjects Include="@(PublishProjects)" />
             <_AllProjects Include="SolutionPackages\SolutionPackages.*proj" />
         </ItemGroup>
         <MSBuild Projects="@(_AllProjects)" Targets="Restore" ToolsVersion="$(PreferredMSBuildToolsVersion)" Properties="@(_BuildProperties);RestorePackagesPath=$(MSBuildProjectDirectory)\packages" />
@@ -77,6 +80,7 @@
     <Target Name="BuildAndPackage" DependsOnTargets="BuildAndTest">
         <MSBuild Projects="@(NugetProjects)" Targets="Build" ToolsVersion="$(PreferredMSBuildToolsVersion)" BuildInParallel="true" Properties="@(_BuildProperties)"/>
         <Copy SourceFiles="@(OutputBinaries)" DestinationFiles="@(OutputBinaries->'$(OutputDirectory)\%(FileName)%(Extension)')" />
+        <MSBuild Projects="@(PublishProjects)" Targets="Publish" ToolsVersion="$(PreferredMSBuildToolsVersion)" BuildInParallel="true" Properties="@(_BuildProperties);PublishDir=$(OutputDirectory)" />
         <CallTarget Targets="_PackageOctopusProjects" />
     </Target>
 
@@ -95,13 +99,16 @@
         </ItemGroup>
         <MakeDir Directories="%(_PackageInfo.PublishDir)" />
 
+        <!-- Fixup build properties. -->
+        <ItemGroup>
+            <_PackageInfo Update="@(_PackageInfo)">
+                 <UndefineProperties>Version</UndefineProperties>
+                 <AdditionalProperties>PublishDir=%(_PackageInfo.PublishDir);TargetFramework=%(_PackageInfo.TargetFramework)</AdditionalProperties>
+            </_PackageInfo>
+        </ItemGroup>
+
         <!-- Publish projects to intermediate directories. -->
-        <MSBuild Projects="%(_PackageInfo.Identity)"
-                 Targets="Publish"
-                 BuildInParallel="true"
-                 Properties="@(_BuildProperties);
-                             TargetFramework=%(_PackageInfo.TargetFramework);
-                             PublishDir=%(_PackageInfo.PublishDir)" />
+        <MSBuild Projects="@(_PackageInfo)" Targets="Publish" BuildInParallel="true" Properties="@(_BuildProperties)" />
 
         <!-- Package the intermediate directories. -->
         <Exec Command="&quot;$(OctopusCommand)&quot; package nuget create ^
@@ -129,6 +136,11 @@
         <Message Text="Source Version:   $(Version)" />
         <Message Text="Semantic Tag:     $(SemanticTag)" />
         <Message Text="Output Directory: $(OutputDirectory)" />
+
+        <!-- Provide a default so test projects will build. -->
+        <PropertyGroup>
+            <Version Condition="'$(Version)' == ''">0.0.1</Version>
+        </PropertyGroup>
 
         <Error Condition="'@(OctoPackProjects)' != ''" Message="OctoPackProjects are no longer supported." />
     </Target>

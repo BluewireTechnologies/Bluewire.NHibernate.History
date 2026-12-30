@@ -5,6 +5,7 @@
 
   <Target Name="PrepareBuildProperties">
     <ItemGroup>
+      <_BuildProperties Include="VersionPrefix=$(Version)" />
       <_BuildProperties Include="VersionSuffix=$(SemanticTag)" />
       <_BuildProperties Include="PackageOutputPath=$(OutputDirectory)" />
       <_BuildProperties Include="IncludeSymbols=true" />
@@ -12,13 +13,9 @@
     
     <ItemGroup>
       <NugetProjects UndefineProperties="Version" />
-      <NugetProjects Condition="'%(NugetProjects.UseSemVer)' != 'true'" AdditionalProperties="VersionPrefix=$(Version)" />
-
       <OctopusProjects UndefineProperties="Version" />
-      <OctopusProjects Condition="'%(OctopusProjects.UseSemVer)' != 'true'" AdditionalProperties="VersionPrefix=$(Version)" />
-
       <OutputBinaryProjects UndefineProperties="Version" />
-      <OutputBinaryProjects Condition="'%(OutputBinaryProjects.UseSemVer)' != 'true'" AdditionalProperties="VersionPrefix=$(Version)" />
+      <PublishProjects UndefineProperties="Version" />
     </ItemGroup>
   </Target>
 
